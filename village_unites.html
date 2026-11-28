@@ -1,3 +1,532 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Le village des unités</title><style>*{box-sizing:border-box}body{font:18px system-ui;background:#f5f5ef;color:#263b30;margin:0}main{max-width:850px;margin:auto;padding:16px}h1{font-size:28px}a{color:#345d45}svg{width:100%;background:#e7efdf;border:2px solid #a4b89a;border-radius:16px;touch-action:none;user-select:none}button,input{font:inherit;padding:12px;border:1px solid #a4b89a;border-radius:10px}button{background:#365e48;color:white;cursor:pointer}button:disabled{opacity:.5}input{width:85px;text-align:center}#msg{min-height:55px;font-weight:600}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}#answer{background:white;padding:16px;border-radius:12px;margin:12px 0}.fly{transition:transform .65s ease} </style><main><a href="index.html">← Accueil</a><h1>Le village des unités</h1><p>🐻 Les ours arrivent ! Entoure exactement 10 villageois avec ton doigt pour construire une tour.</p><svg id="v" viewBox="0 0 640 440" aria-label="Village à entourer"></svg><p id="msg" aria-live="polite"></p><div id="answer" hidden><strong>Complète le tableau du village.</strong><p class="row"><label>Dizaines <input id="d" type="number" min="0" max="9"></label><label>Unités <input id="u" type="number" min="0" max="9"></label><label>Total <input id="total" type="number" min="0" max="99"></label></p><button id="verify">Vérifier</button><p id="feedback" aria-live="polite"></p></div><button id="new">Nouveau village</button></main><script>
-const svg=document.querySelector('#v'),msg=document.querySelector('#msg'),answer=document.querySelector('#answer');let people=[],towers=0,n=24,path=[],drawing=false,busy=false;const NS='http://www.w3.org/2000/svg';function el(tag,attrs,parent=svg){let a=document.createElementNS(NS,tag);for(let k in attrs)a.setAttribute(k,attrs[k]);parent.append(a);return a}function text(x,y,s,size=18){let a=el('text',{x,y,'font-size':size,'text-anchor':'middle',fill:'#263b30'});a.textContent=s;return a}function person(p){let g=el('g',{transform:`translate(${p.x} ${p.y})`});el('rect',{x:-15,y:-15,width:30,height:30,rx:7,fill:'#f5ce86',stroke:'#936b36'},g);for(let x of [-5,5])el('circle',{cx:x,cy:-3,r:1.8,fill:'#493a28'},g);el('path',{d:'M-5 5 Q0 10 5 5',fill:'none',stroke:'#493a28','stroke-width':1.5},g);return g}function render(){svg.replaceChildren();text(45,32,'🐻',28);text(595,32,'🐻',28);text(320,28,'Les villageois',20);el('path',{d:'M12 315 H628',stroke:'#9bad91','stroke-dasharray':'6 5'});text(320,337,'Les tours de 10',17);for(let i=0;i<towers;i++){let x=50+i*68;for(let j=0;j<10;j++)el('rect',{x:x-17,y:426-j*8,width:34,height:8,fill:'#8db2d5',stroke:'#436b91','stroke-width':.8});el('path',{d:`M${x-20} 354 L${x} 341 L${x+20} 354 Z`,fill:'#436b91'});}people.forEach(p=>p.g=person(p));}function start(k){n=k;towers=0;busy=false;drawing=false;people=Array.from({length:n},(_,i)=>({x:49+(i%10)*60,y:65+Math.floor(i/10)*51}));answer.hidden=true;for(let id of ['d','u','total','feedback']){let a=document.getElementById(id);a.value='';if(id==='feedback')a.textContent=''}msg.textContent=`${n} villageois à protéger. Entoure un groupe de 10.`;render()}function point(e){let p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())}function inside(p,poly){let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){let a=poly[i],b=poly[j];if((a.y>p.y)!=(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)yes=!yes}return yes}let line;svg.onpointerdown=e=>{if(busy||people.length<10)return;drawing=true;path=[point(e)];svg.setPointerCapture(e.pointerId);line=el('polyline',{fill:'none',stroke:'#365e48','stroke-width':3,'stroke-linejoin':'round','stroke-linecap':'round'});};svg.onpointermove=e=>{if(!drawing)return;path.push(point(e));line.setAttribute('points',path.map(p=>`${p.x},${p.y}`).join(' '))};svg.onpointercancel=()=>{drawing=false;line?.remove()};svg.onpointerup=e=>{if(!drawing)return;drawing=false;path.push(point(e));line.remove();if(path.length<4)return;let selected=people.filter(p=>inside(p,path));let k=selected.length;if(k!==10){msg.textContent=k<10?`Tu as entouré ${k} villageois. Il en faut 10 : recommence !`:`Tu as entouré ${k} villageois. Une tour accueille exactement 10 villageois.`;return}busy=true;document.getElementById('new').disabled=true;msg.textContent='10 villageois se regroupent : une dizaine !';selected.forEach((p,j)=>{p.g.classList.add('fly');p.g.style.transform=`translate(${50+towers*68}px,${420-j*8}px) scale(.65)`});setTimeout(()=>{people=people.filter(p=>!selected.includes(p));towers++;render();busy=false;document.getElementById('new').disabled=false;if(people.length<10){msg.textContent='Toutes les tours possibles sont construites !';answer.hidden=false}else msg.textContent='Construis une autre tour de 10.'},700)};document.getElementById('new').onclick=()=>{let k;do{k=12+Math.floor(Math.random()*28)}while(k===n);start(k)};document.getElementById('verify').onclick=()=>{let vals=['d','u','total'].map(id=>document.getElementById(id).value);document.getElementById('feedback').textContent=vals.every(v=>v!=='')&&+vals[0]===towers&&+vals[1]===people.length&&+vals[2]===n?'Bravo ! Ton recensement est correct.':'Observe les tours et les villageois isolés, puis réessaie.'};start(24);
-</script></html>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Le village des unités</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f5f5ef;
+    color: #263b30;
+    margin: 0;
+}
+
+main {
+    max-width: 850px;
+    margin: auto;
+    padding: 20px;
+}
+
+h1 {
+    font-size: 28px;
+}
+
+a {
+    color: #345d45;
+}
+
+svg {
+    width: 100%;
+    background: #e7efdf;
+    border: 2px solid #a4b89a;
+    border-radius: 12px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+button, input {
+    font: inherit;
+    padding: 12px;
+    border: 1px solid #a4b89a;
+    border-radius: 8px;
+}
+
+button {
+    background: #365e48;
+    color: white;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.5;
+}
+
+input {
+    width: 85px;
+    text-align: center;
+}
+
+#msg {
+    min-height: 45px;
+    font-weight: bold;
+}
+
+#answer {
+    background: white;
+    padding: 16px;
+    border-radius: 12px;
+    margin: 15px 0;
+}
+
+table {
+    border-collapse: collapse;
+    margin: 15px 0;
+    text-align: center;
+}
+
+th, td {
+    border: 1px solid #a4b89a;
+    padding: 10px;
+}
+
+th {
+    background: #e7efdf;
+}
+
+.fly {
+    transition: transform 0.65s ease;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<a href="index.html">Retour à l'accueil</a>
+
+<h1>Le village des unités</h1>
+
+<p>
+    Les ours arrivent ! Entoure 10 villageois
+    pour former une dizaine et les protéger.
+</p>
+
+<svg id="village" viewBox="0 0 640 580"
+     aria-label="Village des unités">
+</svg>
+
+<p id="msg" aria-live="polite"></p>
+
+<div id="answer" hidden>
+
+    <strong>Complète le tableau de numération.</strong>
+
+    <table>
+        <tr>
+            <th>Dizaines</th>
+            <th>Unités</th>
+        </tr>
+        <tr>
+            <td>
+                <input id="d" type="number"
+                       min="0" max="9">
+            </td>
+            <td>
+                <input id="u" type="number"
+                       min="0" max="9">
+            </td>
+        </tr>
+    </table>
+
+    <p>
+        Combien y a-t-il de villageois en tout ?
+        <input id="total" type="number"
+               min="0" max="99">
+    </p>
+
+    <button id="verify">Vérifier</button>
+
+    <p id="feedback" aria-live="polite"></p>
+
+</div>
+
+<button id="new">Nouveau village</button>
+
+</main>
+
+<script>
+
+const svg = document.getElementById("village");
+const msg = document.getElementById("msg");
+const answer = document.getElementById("answer");
+const newButton = document.getElementById("new");
+
+const NS = "http://www.w3.org/2000/svg";
+
+const unitColor = "#f5ce86";
+const unitStroke = "#936b36";
+
+let people = [];
+let towers = 0;
+let n = 24;
+let path = [];
+let drawing = false;
+let busy = false;
+let line;
+
+// Création des éléments graphiques
+
+function el(tag, attrs, parent = svg) {
+    const element = document.createElementNS(NS, tag);
+
+    for (const key in attrs) {
+        element.setAttribute(key, attrs[key]);
+    }
+
+    parent.appendChild(element);
+    return element;
+}
+
+function text(x, y, content, size = 18) {
+    const element = el("text", {
+        x: x,
+        y: y,
+        "font-size": size,
+        "text-anchor": "middle",
+        fill: "#263b30"
+    });
+
+    element.textContent = content;
+    return element;
+}
+
+// Ours : octogone marron
+
+function bear(x, y) {
+    el("polygon", {
+        points: [
+            [x - 9, y - 18],
+            [x + 9, y - 18],
+            [x + 18, y - 9],
+            [x + 18, y + 9],
+            [x + 9, y + 18],
+            [x - 9, y + 18],
+            [x - 18, y + 9],
+            [x - 18, y - 9]
+        ].map(p => p.join(",")).join(" "),
+        fill: "#997657",
+        stroke: "#74543b",
+        "stroke-width": 2
+    });
+}
+
+// Villageois : carré simple
+
+function person(p) {
+    const group = el("g", {
+        transform: `translate(${p.x} ${p.y})`
+    });
+
+    el("rect", {
+        x: -10,
+        y: -10,
+        width: 20,
+        height: 20,
+        fill: unitColor,
+        stroke: unitStroke
+    }, group);
+
+    return group;
+}
+
+// Dizaine : exactement dix carrés.
+// Aucun toit ni élément décoratif.
+
+function tower(index) {
+    const x = 50 + index * 68;
+
+    for (let j = 0; j < 10; j++) {
+        el("rect", {
+            x: x - 10,
+            y: 550 - j * 20,
+            width: 20,
+            height: 20,
+            fill: unitColor,
+            stroke: unitStroke,
+            "stroke-width": 1
+        });
+    }
+}
+
+// Affichage du village
+
+function render() {
+    svg.replaceChildren();
+
+    bear(45, 27);
+    bear(595, 27);
+
+    text(320, 32, "Les villageois", 20);
+
+    el("line", {
+        x1: 12,
+        y1: 320,
+        x2: 628,
+        y2: 320,
+        stroke: "#9bad91",
+        "stroke-dasharray": "6 5"
+    });
+
+    text(320, 345, "Les dizaines", 18);
+
+    for (let i = 0; i < towers; i++) {
+        tower(i);
+    }
+
+    people.forEach(p => {
+        p.g = person(p);
+    });
+}
+
+// Création d'un nouveau village
+
+function start(quantity) {
+    n = quantity;
+    towers = 0;
+    busy = false;
+    drawing = false;
+
+    people = Array.from({ length: n }, (_, i) => ({
+        x: 49 + (i % 10) * 60,
+        y: 75 + Math.floor(i / 10) * 55
+    }));
+
+    answer.hidden = true;
+    newButton.disabled = false;
+
+    document.getElementById("d").value = "";
+    document.getElementById("u").value = "";
+    document.getElementById("total").value = "";
+    document.getElementById("feedback").textContent = "";
+
+    msg.textContent =
+        `${n} villageois à protéger. Entoure un groupe de 10.`;
+
+    render();
+}
+
+// Position du doigt ou de la souris
+
+function point(event) {
+    const p = svg.createSVGPoint();
+
+    p.x = event.clientX;
+    p.y = event.clientY;
+
+    return p.matrixTransform(
+        svg.getScreenCTM().inverse()
+    );
+}
+
+// Vérifie si un villageois est dans le contour
+
+function inside(p, polygon) {
+    let result = false;
+
+    for (
+        let i = 0, j = polygon.length - 1;
+        i < polygon.length;
+        j = i++
+    ) {
+        const a = polygon[i];
+        const b = polygon[j];
+
+        if (
+            (a.y > p.y) !== (b.y > p.y) &&
+            p.x <
+            (b.x - a.x) * (p.y - a.y) /
+            (b.y - a.y) + a.x
+        ) {
+            result = !result;
+        }
+    }
+
+    return result;
+}
+
+// Début du tracé
+
+svg.addEventListener("pointerdown", event => {
+
+    if (busy || people.length < 10 || drawing) return;
+
+    event.preventDefault();
+
+    drawing = true;
+    path = [point(event)];
+
+    svg.setPointerCapture(event.pointerId);
+
+    line = el("polyline", {
+        fill: "none",
+        stroke: "#365e48",
+        "stroke-width": 3,
+        "stroke-linejoin": "round",
+        "stroke-linecap": "round"
+    });
+});
+
+// Tracé au doigt ou à la souris
+
+svg.addEventListener("pointermove", event => {
+
+    if (!drawing) return;
+
+    path.push(point(event));
+
+    line.setAttribute(
+        "points",
+        path.map(p => `${p.x},${p.y}`).join(" ")
+    );
+});
+
+// Annulation du tracé
+
+svg.addEventListener("pointercancel", () => {
+    drawing = false;
+
+    if (line) line.remove();
+});
+
+// Vérification du groupement
+
+svg.addEventListener("pointerup", event => {
+
+    if (!drawing) return;
+
+    drawing = false;
+    path.push(point(event));
+    line.remove();
+
+    if (path.length < 4) return;
+
+    const selected = people.filter(
+        p => inside(p, path)
+    );
+
+    const count = selected.length;
+
+    if (count < 10) {
+        msg.textContent =
+            `Tu as entouré ${count} villageois. ` +
+            `Il en faut 10. Réessaie !`;
+
+        return;
+    }
+
+    if (count > 10) {
+        msg.textContent =
+            `Tu as entouré ${count} villageois. ` +
+            `Une dizaine contient exactement 10 unités.`;
+
+        return;
+    }
+
+    // Transformation en barre de dix
+
+    busy = true;
+    newButton.disabled = true;
+
+    msg.textContent =
+        "10 unités se regroupent pour former 1 dizaine !";
+
+    selected.forEach((p, j) => {
+
+        p.g.classList.add("fly");
+
+        p.g.style.transform =
+            `translate(${50 + towers * 68}px, ` +
+            `${560 - j * 20}px)`;
+    });
+
+    setTimeout(() => {
+
+        people = people.filter(
+            p => !selected.includes(p)
+        );
+
+        towers++;
+
+        render();
+
+        busy = false;
+        newButton.disabled = false;
+
+        if (people.length < 10) {
+
+            msg.textContent =
+                "Bravo ! Tu as construit toutes les dizaines possibles.";
+
+            answer.hidden = false;
+
+        } else {
+
+            msg.textContent =
+                "Entoure un autre groupe de 10 villageois.";
+        }
+
+    }, 700);
+});
+
+// Renouvellement des quantités
+
+newButton.addEventListener("click", () => {
+
+    let quantity;
+
+    do {
+        quantity = 12 + Math.floor(Math.random() * 28);
+    } while (quantity === n);
+
+    start(quantity);
+});
+
+// Vérification du tableau de numération
+
+document.getElementById("verify")
+    .addEventListener("click", () => {
+
+    const d = document.getElementById("d").value;
+    const u = document.getElementById("u").value;
+    const total = document.getElementById("total").value;
+
+    const feedback = document.getElementById("feedback");
+
+    if (
+        d !== "" &&
+        u !== "" &&
+        total !== "" &&
+        Number(d) === towers &&
+        Number(u) === people.length &&
+        Number(total) === n
+    ) {
+
+        feedback.style.color = "#28723c";
+
+        feedback.textContent =
+            `Bravo ! ${towers} dizaine(s) et ` +
+            `${people.length} unité(s), cela fait ${n}.`;
+
+    } else {
+
+        feedback.style.color = "#a33b32";
+
+        feedback.textContent =
+            "Observe les dizaines et les unités isolées, puis réessaie.";
+    }
+});
+
+// Premier village
+
+start(24);
+
+</script>
+</body>
+</html>
